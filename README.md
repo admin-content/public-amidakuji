@@ -1,0 +1,2 @@
+# public-amidakuji
+【public】あみだくじアプリ
