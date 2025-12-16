@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>あみだくじアプリ</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;700&display=swap');
+
+        body {
+            font-family: 'M PLUS Rounded 1c', sans-serif;
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); /* ダークグラデーション */
+            color: #f1f5f9;
+            touch-action: manipulation;
+        }
+
+        /* 共通の入力欄スタイル */
+        .common-input {
+            transition: all 0.3s ease;
+            text-align: center;
+            border: 2px solid #475569; /* 枠線を暗めのグレーに */
+            border-radius: 0.5rem;
+            width: 100%;
+            padding: 0.5rem 0.2rem;
+            font-weight: bold;
+            color: #f1f5f9; /* 文字色を白に */
+            background-color: #1e293b; /* 背景をダークに */
+            font-size: 0.9rem;
+            box-shadow: inset 0 2px 4px 0 rgba(0, 0, 0, 0.3);
+        }
+        .common-input:focus {
+            outline: none;
+            background-color: #334155;
+        }
+
+        /* ゴール用（青系アクセント） */
+        .goal-input:focus {
+            border-color: #60a5fa;
+            box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.3);
+        }
+
+        /* スタート用（赤系アクセント） */
+        .player-input:focus {
+            border-color: #fb7185;
+            box-shadow: 0 0 0 3px rgba(251, 113, 133, 0.3);
+        }
+
+        /* シャッフル時に中身を隠すクラス */
+        .secret-mode {
+            /* 背景をダークストライプに */
+            background-color: #334155 !important;
+            color: transparent !important;
+            text-shadow: none !important;
+            border-color: #1e293b !important;
+            cursor: not-allowed;
+            background-image: repeating-linear-gradient(
+                45deg,
+                #334155,
+                #334155 10px,
+                #1e293b 10px,
+                #1e293b 20px
+            );
+            user-select: none;
+            pointer-events: none;
+            box-shadow: none;
+        }
+        
+        .secret-mode::selection {
+            background: transparent;
+        }
+        
+        canvas {
+            cursor: pointer;
+            background-color: #1e293b; /* パネルと同じ色か少し明るく */
+            border-radius: 8px;
+            border: 2px solid #334155;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.5), 0 4px 6px -2px rgba(0, 0, 0, 0.3);
+        }
+
+        /* セレクトボックスのカスタムスタイル */
+        select {
+            background-color: #1e293b;
+            color: #f1f5f9;
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center min-h-screen py-8 px-4">
+
+    <!-- ヘッダーエリア -->
+    <div class="w-full max-w-4xl mb-6 text-center">
+        <h1 class="text-3xl font-bold text-slate-100 mb-2 drop-shadow-lg">あみだくじメーカー</h1>
+        <p class="text-slate-400 text-sm">縦線をクリックして横線を書き足せます。</p>
+    </div>
+
+    <!-- コントロールパネル -->
+    <div class="w-full max-w-4xl bg-slate-800/80 backdrop-blur-sm border border-slate-700 p-4 rounded-xl shadow-xl mb-6 flex flex-wrap gap-4 items-center justify-between">
+        <div class="flex items-center gap-2">
+            <label class="font-bold text-slate-200">本数:</label>
+            <select id="lineCount" class="border-2 border-slate-600 rounded px-2 py-1 font-bold text-slate-200 bg-slate-700 focus:border-indigo-500 outline-none">
+                <!-- JSで生成 -->
+            </select>
+        </div>
+
+        <div class="flex gap-2 flex-wrap justify-end">
+            <button id="randomBtn" class="bg-cyan-600 hover:bg-cyan-500 text-white font-bold py-2 px-4 rounded-full transition shadow-lg hover:shadow-cyan-500/30 flex items-center gap-1 text-sm sm:text-base border border-cyan-400/20">
+                ⚡ ランダム
+            </button>
+            <button id="shuffleBtn" class="bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-2 px-6 rounded-full transition shadow-lg hover:shadow-indigo-500/30 flex items-center gap-2 border border-indigo-400/20">
+                <span>🔀</span> シャッフル
+            </button>
+            <button id="startBtn" disabled class="bg-rose-600 hover:bg-rose-500 disabled:bg-slate-700 disabled:text-slate-500 disabled:border-slate-600 disabled:cursor-not-allowed text-white font-bold py-2 px-8 rounded-full transition shadow-lg hover:shadow-rose-500/30 text-lg border border-rose-400/20">
+                スタート！
+            </button>
+            <button id="resetBtn" class="bg-slate-600 hover:bg-slate-500 text-white font-bold py-2 px-4 rounded-full transition shadow-lg border border-slate-500/20">
+                クリア
+            </button>
+        </div>
+    </div>
+
+    <!-- ゲームボードエリア -->
+    <div class="w-full max-w-4xl relative">
+        <!-- スタート地点 (Inputs) -->
+        <div id="startRow" class="grid gap-2 mb-2 w-full px-4">
+            <!-- JSで注入 -->
+        </div>
+
+        <!-- キャンバス -->
+        <div class="relative w-full" style="height: 400px;">
+            <canvas id="gameCanvas" class="w-full h-full block border-2 border-slate-700"></canvas>
+        </div>
+
+        <!-- ゴール地点 (Inputs) -->
+        <div id="goalRow" class="grid gap-2 mt-2 w-full px-4">
+            <!-- JSで注入 -->
+        </div>
+    </div>
+
+    <script>
+        /**
+         * アプリケーションの状態管理とロジック
+         */
+        const CONFIG = {
+            minLines: 2,
+            maxLines: 10,
+            canvasHeight: 400,
+            paddingX: 40,
+            paddingY: 40,
+            lineColor: '#64748b',   // 線を明るめのグレーに (slate-500)
+            lineWidth: 4,
+            bridgeColor: '#94a3b8', // 横線をさらに明るく (slate-400)
+            characterSize: 24,
+            speed: 3 // アニメーション速度
+        };
+
+        const STATE = {
+            lines: 4,
+            bridges: [], // { lineIndex: number, y: number }
+            goals: [],   // string[]
+            startSelections: [], // string[]
+            isShuffled: false,
+            isPlaying: false,
+            animatingPlayers: [] // アニメーション中のオブジェクト
+        };
+
+        // DOM Elements
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const lineCountSelect = document.getElementById('lineCount');
+        const startRow = document.getElementById('startRow');
+        const goalRow = document.getElementById('goalRow');
+        const shuffleBtn = document.getElementById('shuffleBtn');
+        const startBtn = document.getElementById('startBtn');
+        const resetBtn = document.getElementById('resetBtn');
+        const randomBtn = document.getElementById('randomBtn');
+
+        // 初期化処理
+        function init() {
+            // 本数セレクトボックスの生成
+            for (let i = CONFIG.minLines; i <= CONFIG.maxLines; i++) {
+                const opt = document.createElement('option');
+                opt.value = i;
+                opt.text = `${i}本`;
+                if (i === 4) opt.selected = true;
+                lineCountSelect.appendChild(opt);
+            }
+
+            // イベントリスナー
+            lineCountSelect.addEventListener('change', (e) => {
+                resetGame(parseInt(e.target.value));
+            });
+
+            canvas.addEventListener('click', handleCanvasClick);
+            
+            randomBtn.addEventListener('click', handleRandom);
+            shuffleBtn.addEventListener('click', handleShuffle);
+            startBtn.addEventListener('click', handleStart);
+            resetBtn.addEventListener('click', () => resetGame(STATE.lines));
+
+            // 初回セットアップ
+            resetGame(4);
+            
+            // リサイズ対応
+            window.addEventListener('resize', () => {
+                resizeCanvas();
+                draw();
+            });
+        }
+
+        // ゲームのリセット・初期構築
+        function resetGame(lines) {
+            STATE.lines = lines;
+            STATE.bridges = [];
+            STATE.goals = [];
+            STATE.startSelections = [];
+            STATE.isShuffled = false;
+            STATE.isPlaying = false;
+            STATE.animatingPlayers = [];
+
+            // ゴールとスタートの初期値設定
+            for (let i = 0; i < lines; i++) {
+                STATE.goals.push((i + 1).toString());
+                
+                // スタート地点の初期表示は PL01 ～ PLxx
+                const plId = `PL${(i + 1).toString().padStart(2, '0')}`;
+                STATE.startSelections.push(plId);
+            }
+
+            updateUIState();
+            renderDOMInputs();
+            resizeCanvas();
+            draw();
+        }
+
+        // UI状態の更新（ボタンの活性化など）
+        function updateUIState() {
+            if (STATE.isPlaying) {
+                lineCountSelect.disabled = true;
+                randomBtn.disabled = true;
+                shuffleBtn.disabled = true;
+                startBtn.disabled = true;
+                resetBtn.disabled = true;
+                setInputsDisabled(true);
+            } else {
+                lineCountSelect.disabled = false;
+                resetBtn.disabled = false;
+                randomBtn.disabled = false; 
+                
+                // スタートボタンはシャッフル後のみ有効
+                if (STATE.isShuffled) {
+                    startBtn.disabled = false;
+                    shuffleBtn.disabled = true; // シャッフル後は再度シャッフル不可
+                } else {
+                    startBtn.disabled = true;
+                    shuffleBtn.disabled = false;
+                }
+                
+                // シャッフル前なら編集可能
+                if (!STATE.isShuffled) {
+                    setInputsDisabled(false);
+                } else {
+                    // シャッフル後は入力不可（ただしランダム配置や線追加は可能）
+                    setInputsDisabled(true); 
+                }
+            }
+        }
+
+        // DOM要素（スタート、ゴール）の描画
+        function renderDOMInputs() {
+            // Start Row (Text Inputs)
+            startRow.innerHTML = '';
+            startRow.style.gridTemplateColumns = `repeat(${STATE.lines}, 1fr)`;
+            
+            for (let i = 0; i < STATE.lines; i++) {
+                const defaultVal = `PL${(i + 1).toString().padStart(2, '0')}`;
+                
+                const input = document.createElement('input');
+                input.type = 'text';
+                input.className = 'common-input player-input';
+                input.value = STATE.startSelections[i];
+                
+                // クリック（フォーカス）時、初期表示ならクリア
+                input.addEventListener('focus', function() {
+                    if (!STATE.isPlaying) {
+                        if (this.value === defaultVal) {
+                            this.value = '';
+                        }
+                    }
+                });
+
+                // フォーカス外れた時、空欄なら初期表示に戻す
+                input.addEventListener('blur', function() {
+                    if (!STATE.isPlaying) {
+                        if (this.value.trim() === '') {
+                            this.value = defaultVal;
+                            STATE.startSelections[i] = defaultVal;
+                        }
+                    }
+                });
+
+                input.addEventListener('input', (e) => {
+                    STATE.startSelections[i] = e.target.value;
+                });
+                
+                startRow.appendChild(input);
+            }
+
+            // Goal Row
+            goalRow.innerHTML = '';
+            goalRow.style.gridTemplateColumns = `repeat(${STATE.lines}, 1fr)`;
+
+            for (let i = 0; i < STATE.lines; i++) {
+                const input = document.createElement('input');
+                input.type = 'text';
+                
+                // シャッフル後かつプレイ前は「???」と表示し、強制的に隠す
+                if (STATE.isShuffled && !STATE.isPlaying) {
+                    input.value = "???";
+                    input.classList.add('secret-mode');
+                } else {
+                    input.value = STATE.goals[i];
+                    input.classList.remove('secret-mode');
+                }
+
+                input.className += ' common-input goal-input';
+                
+                // クリックでクリア
+                input.addEventListener('focus', function() {
+                    if (!STATE.isShuffled && !STATE.isPlaying) {
+                        // 数値、かつ空欄でない場合はクリア
+                        if (!isNaN(this.value) && this.value.trim() !== '') {
+                            this.value = '';
+                            STATE.goals[i] = ''; // ★修正: 内部データも同期して空にする
+                        }
+                    }
+                });
+
+                input.addEventListener('input', (e) => {
+                    STATE.goals[i] = e.target.value;
+                });
+
+                goalRow.appendChild(input);
+            }
+        }
+
+        function setInputsDisabled(disabled) {
+            const goalInputs = goalRow.querySelectorAll('input');
+            const startInputs = startRow.querySelectorAll('input');
+            goalInputs.forEach(input => input.disabled = disabled);
+            startInputs.forEach(input => input.disabled = disabled);
+        }
+
+        // キャンバスのリサイズ処理
+        function resizeCanvas() {
+            const rect = canvas.parentElement.getBoundingClientRect();
+            canvas.width = rect.width;
+            canvas.height = CONFIG.canvasHeight;
+            draw();
+        }
+
+        // キャンバス上のX座標計算
+        function getLineX(index) {
+            // CSS Gridのレイアウト(px-4, gap-2)に合わせて中心座標を計算する
+            // padding-x: 1rem (16px) * 2
+            // gap: 0.5rem (8px)
+            
+            const containerPadding = 16; 
+            const gap = 8;
+            
+            // 全体のGap幅 = (本数 - 1) * gap
+            const totalGapWidth = (STATE.lines - 1) * gap;
+            
+            // カラムに使用できる合計幅 = キャンバス幅 - 左右パディング - Gap合計
+            const availableWidth = canvas.width - (containerPadding * 2) - totalGapWidth;
+            
+            // 1カラムあたりの幅
+            const colWidth = availableWidth / STATE.lines;
+
+            // 対象カラムの左端X座標 = 左パディング + (何番目 * (カラム幅 + Gap))
+            const colLeftX = containerPadding + (index * (colWidth + gap));
+
+            // カラムの中心 = 左端X + カラム幅の半分
+            return colLeftX + (colWidth / 2);
+        }
+
+        // キャンバス描画（静的要素）
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // 縦線
+            ctx.beginPath();
+            ctx.strokeStyle = CONFIG.lineColor;
+            ctx.lineWidth = CONFIG.lineWidth;
+            ctx.lineCap = 'round';
+
+            for (let i = 0; i < STATE.lines; i++) {
+                const x = getLineX(i);
+                ctx.moveTo(x, CONFIG.paddingY);
+                ctx.lineTo(x, canvas.height - CONFIG.paddingY);
+            }
+            ctx.stroke();
+
+            // 横線 (Bridges)
+            ctx.beginPath();
+            ctx.strokeStyle = CONFIG.bridgeColor;
+            
+            STATE.bridges.forEach(bridge => {
+                const x1 = getLineX(bridge.lineIndex);
+                const x2 = getLineX(bridge.lineIndex + 1);
+                ctx.moveTo(x1, bridge.y);
+                ctx.lineTo(x2, bridge.y);
+            });
+            ctx.stroke();
+
+            // アニメーション中のキャラ描画
+            if (STATE.isPlaying) {
+                drawPlayers();
+            }
+        }
+
+        // キャンバス・クリック時の処理（横線の追加）
+        function handleCanvasClick(e) {
+            if (STATE.isPlaying) return; // ゲーム開始後のみ編集不可
+
+            const rect = canvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+
+            // Y座標が有効範囲内かチェック
+            if (y < CONFIG.paddingY + 10 || y > canvas.height - CONFIG.paddingY - 10) return;
+
+            // 最寄りの縦線を探す
+            let closestLineIndex = -1;
+
+            for (let i = 0; i < STATE.lines - 1; i++) {
+                const lineX = getLineX(i);
+                const nextLineX = getLineX(i+1);
+                
+                if (x >= lineX - 10 && x <= nextLineX / 2 + lineX / 2) {
+                    closestLineIndex = i;
+                    break;
+                }
+            }
+            
+             if (closestLineIndex === -1) {
+                 for(let i = 0; i < STATE.lines; i++) {
+                     if (Math.abs(x - getLineX(i)) < 20) {
+                         if (i === STATE.lines -1) closestLineIndex = i -1;
+                         else closestLineIndex = i;
+                         break;
+                     }
+                 }
+             }
+
+            if (closestLineIndex !== -1 && closestLineIndex < STATE.lines - 1) {
+                addBridge(closestLineIndex, y);
+            }
+        }
+
+        function addBridge(lineIndex, y) {
+            // 既存の線と近すぎる場合は追加しない
+            const tooClose = STATE.bridges.some(b => 
+                Math.abs(b.y - y) < 15 && 
+                (b.lineIndex === lineIndex || b.lineIndex === lineIndex - 1 || b.lineIndex === lineIndex + 1)
+            );
+
+            if (!tooClose) {
+                STATE.bridges.push({ lineIndex, y });
+                draw();
+            }
+        }
+        
+        // ランダム配置
+        function handleRandom() {
+            if (STATE.isPlaying) return;
+
+            STATE.bridges = [];
+
+            const usableHeight = canvas.height - (CONFIG.paddingY * 2) - 20;
+            const startY = CONFIG.paddingY + 10;
+            
+            for (let i = 0; i < STATE.lines - 1; i++) {
+                const count = Math.floor(Math.random() * 4) + 2; 
+                
+                for (let k = 0; k < count; k++) {
+                    const rY = startY + Math.random() * usableHeight;
+                    addBridge(i, rY);
+                }
+            }
+            draw();
+        }
+
+        // シャッフルボタン処理
+        function handleShuffle() {
+            // ゴールの内容をシャッフル
+            for (let i = STATE.goals.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [STATE.goals[i], STATE.goals[j]] = [STATE.goals[j], STATE.goals[i]];
+            }
+            
+            STATE.isShuffled = true;
+            updateUIState();
+            renderDOMInputs(); // 入力を再描画（中身が入れ替わる。この時点で ??? になる）
+        }
+
+        // スタートボタン処理
+        function handleStart() {
+            STATE.isShuffled = false; // シークレットモード解除
+            STATE.isPlaying = true;
+            updateUIState(); 
+            
+            renderDOMInputs(); // 再描画して「???」から本当の値に戻す
+
+            // アニメーション用データの生成
+            STATE.animatingPlayers = [];
+            const colors = ['#f87171', '#60a5fa', '#34d399', '#fbbf24', '#a78bfa', '#f472b6', '#22d3ee', '#a3e635', '#fb923c', '#818cf8'];
+
+            STATE.startSelections.forEach((val, idx) => {
+                // 空欄でなければ参加（初期値が入っているので基本全て参加）
+                if (val && val.trim() !== "") {
+                    // 経路を計算
+                    const path = calculatePath(idx);
+                    STATE.animatingPlayers.push({
+                        label: val,
+                        path: path,
+                        currentIndex: 0,
+                        currentPos: { ...path[0] },
+                        color: colors[idx % colors.length],
+                        finished: false
+                    });
+                }
+            });
+
+            if (STATE.animatingPlayers.length === 0) {
+                alert("スタート地点を入力してください！");
+                STATE.isPlaying = false;
+                updateUIState();
+                return;
+            }
+
+            animate();
+        }
+
+        // 経路計算ロジック
+        function calculatePath(startIndex) {
+            let currentLine = startIndex;
+            let currentY = CONFIG.paddingY;
+            const path = [{ x: getLineX(currentLine), y: currentY }];
+
+            const sortedBridges = [...STATE.bridges].sort((a, b) => a.y - b.y);
+
+            let finished = false;
+            
+            while (!finished) {
+                let nextBridge = null;
+                let minDy = Infinity;
+
+                for (const bridge of sortedBridges) {
+                    if (bridge.y > currentY) {
+                        if (bridge.lineIndex === currentLine) {
+                            if (bridge.y - currentY < minDy) {
+                                minDy = bridge.y - currentY;
+                                nextBridge = { ...bridge, direction: 1 };
+                            }
+                        } else if (bridge.lineIndex === currentLine - 1) {
+                            if (bridge.y - currentY < minDy) {
+                                minDy = bridge.y - currentY;
+                                nextBridge = { ...bridge, direction: -1 };
+                            }
+                        }
+                    }
+                }
+
+                if (nextBridge) {
+                    path.push({ x: getLineX(currentLine), y: nextBridge.y });
+                    currentLine += nextBridge.direction;
+                    path.push({ x: getLineX(currentLine), y: nextBridge.y });
+                    currentY = nextBridge.y;
+                } else {
+                    path.push({ x: getLineX(currentLine), y: canvas.height - CONFIG.paddingY });
+                    finished = true;
+                }
+            }
+
+            return path;
+        }
+
+        // アニメーションループ
+        function animate() {
+            if (!STATE.isPlaying) return;
+
+            let allFinished = true;
+
+            STATE.animatingPlayers.forEach(p => {
+                if (p.finished) return;
+
+                allFinished = false;
+
+                const target = p.path[p.currentIndex + 1];
+                if (!target) {
+                    p.finished = true;
+                    return;
+                }
+
+                const dx = target.x - p.currentPos.x;
+                const dy = target.y - p.currentPos.y;
+                const dist = Math.sqrt(dx*dx + dy*dy);
+
+                if (dist <= CONFIG.speed) {
+                    p.currentPos.x = target.x;
+                    p.currentPos.y = target.y;
+                    p.currentIndex++;
+                    if (p.currentIndex >= p.path.length - 1) {
+                        p.finished = true;
+                    }
+                } else {
+                    p.currentPos.x += (dx / dist) * CONFIG.speed;
+                    p.currentPos.y += (dy / dist) * CONFIG.speed;
+                }
+            });
+
+            draw();
+
+            if (allFinished) {
+                STATE.isPlaying = false;
+                resetBtn.disabled = false;
+            } else {
+                requestAnimationFrame(animate);
+            }
+        }
+
+        // プレイヤー（キャラクター）の描画
+        function drawPlayers() {
+            STATE.animatingPlayers.forEach(p => {
+                const x = p.currentPos.x;
+                const y = p.currentPos.y;
+
+                ctx.save();
+                ctx.translate(x, y);
+
+                // キャラクター
+                ctx.beginPath();
+                ctx.arc(0, 0, 12, 0, Math.PI * 2);
+                ctx.fillStyle = p.color;
+                ctx.fill();
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                // ラベル（ダーク背景なので白文字）
+                ctx.fillStyle = '#ffffff';
+                ctx.font = 'bold 12px "M PLUS Rounded 1c"';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.shadowColor = 'rgba(0,0,0,0.8)';
+                ctx.shadowBlur = 4;
+                ctx.fillText(p.label, 0, -20);
+
+                ctx.restore();
+            });
+        }
+
+        window.onload = init;
+
+    </script>
+</body>
+</html>
